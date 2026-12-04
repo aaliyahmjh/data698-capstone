@@ -1,0 +1,9 @@
+attribute,df,LR,p_value_scaled
+privileges_required,2,127.1,2.7477289231090822e-14
+confidentiality_impact,2,117.7,2.793071204990801e-13
+integrity_impact,2,67.0,7.179443149290191e-08
+scope,1,35.4,3.075500576493223e-05
+user_interaction,1,34.0,4.386837333116565e-05
+attack_vector,3,31.3,0.0015027122212377697
+attack_complexity,1,9.6,0.029910135408629548
+availability_impact,2,7.0,0.18105528435413296
