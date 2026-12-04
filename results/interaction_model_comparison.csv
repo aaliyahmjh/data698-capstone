@@ -1,0 +1,4 @@
+model,params,loglik,AIC,BIC_n=CVEs,BIC_n=KEV events,McFadden_R2,Pearson/df
+Additive (main effects),15,-465.7,961.3,1116.2,1036.9,0.5334,2.04
++ attack_vector x privileges_required,21,-433.6,909.1,1125.9,1014.9,0.5655,2.04
++ all 6 screened interactions,34,-398.1,864.3,1215.2,1035.5,0.601,3.44

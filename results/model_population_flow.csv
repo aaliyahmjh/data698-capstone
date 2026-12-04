@@ -1,0 +1,5 @@
+step,cves,kevs
+All records,239942,1139
+Non-rejected,232122,1139
+CVSS 3.0/3.1 with score,224590,1137
+All eight metrics present (model population),224590,1137

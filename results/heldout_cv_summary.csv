@@ -1,0 +1,7 @@
+,log_loss,log_loss,brier_x1000,brier_x1000,avg_precision,avg_precision,roc_auc,roc_auc
+,mean,std,mean,std,mean,std,mean,std
+model,,,,,,,,
+CVSS score only,0.03,0.0001,5.0166,0.0122,0.0139,0.0023,0.7368,0.0055
+Additive (8 metrics),0.0295,0.0001,5.0106,0.0106,0.0154,0.0023,0.7599,0.0059
++ attack_vector x privileges,0.0294,0.0002,5.0088,0.0104,0.0158,0.0029,0.7668,0.0075
++ all 6 interactions,0.0293,0.0002,5.0069,0.0095,0.0162,0.0029,0.772,0.0093

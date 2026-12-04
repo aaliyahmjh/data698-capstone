@@ -1,0 +1,10 @@
+metric,comparison,mean_improvement,folds_better,of
+log_loss,Additive (8 metrics)  vs  CVSS score only,0.0004940355147495274,5,5
+avg_precision,Additive (8 metrics)  vs  CVSS score only,0.0014927011978355265,5,5
+roc_auc,Additive (8 metrics)  vs  CVSS score only,0.023148912250297228,5,5
+log_loss,+ attack_vector x privileges  vs  Additive (8 metrics),0.00012567084227502954,4,5
+avg_precision,+ attack_vector x privileges  vs  Additive (8 metrics),0.0004368640181398712,4,5
+roc_auc,+ attack_vector x privileges  vs  Additive (8 metrics),0.006932178568544445,5,5
+log_loss,+ all 6 interactions  vs  + attack_vector x privileges,8.556279027155458e-05,4,5
+avg_precision,+ all 6 interactions  vs  + attack_vector x privileges,0.0003348386309991312,5,5
+roc_auc,+ all 6 interactions  vs  + attack_vector x privileges,0.005193854978313572,5,5

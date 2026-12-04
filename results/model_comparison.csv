@@ -1,0 +1,4 @@
+model,params,loglik,AIC,BIC,McFadden_R2
+Intercept only,1,-997.9,1997.9,2008.2,0.0
+CVSS score only,2,-588.5,1181.1,1201.7,0.4102
+Eight metrics (additive),15,-465.7,961.3,1116.2,0.5334
