@@ -1,0 +1,7 @@
+workload,pct_of_CVEs_flagged,KEVs_caught_pct_CVSS,KEVs_caught_pct_additive_model,KEVs_caught_pct_AVxPR_model,KEVs_caught_pct_EPSS_snapshot
+Top 5% of CVEs,5.0,16.1,16.9,16.7,83.8
+Top 10% of CVEs,10.0,30.1,30.8,30.2,91.0
+Same workload as CVSS >= 9.0,13.9,39.0,39.7,41.0,94.0
+Top 25% of CVEs,25.0,56.6,57.8,63.2,96.8
+Same workload as CVSS >= 8.0,27.4,58.3,63.9,66.4,97.4
+Same workload as CVSS >= 7.0,53.4,87.9,90.9,90.8,99.3
