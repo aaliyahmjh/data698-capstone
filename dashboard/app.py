@@ -35,7 +35,7 @@ def load_data():
 
 def epss_summary(x):
     return pd.Series({
-        "KEVs": len(x),
+        "Vulnerabilities": len(x),
         "Median EPSS percentile": round(x["epss_percentile"].median(), 3),
         "% in EPSS top 10%": round((x["epss_percentile"] >= 0.90).mean() * 100, 1),
         "% with EPSS >= 0.10": round((x["epss_score"] >= 0.10).mean() * 100, 1),
@@ -56,7 +56,7 @@ def rate_chart(g, baseline, label_col, cutoff):
     fig = px.bar(g, x="pct_below", y=label_col, orientation="h", text="pct_below",
                  hover_data={"kevs": True, "below": True, "pct_below": ":.1f"},
                  labels={"pct_below": f"% of KEVs scoring below {cutoff:.1f}", label_col: ""})
-    fig.add_vline(x=baseline, line_dash="dash", annotation_text=f"overall {baseline:.0f}%")
+    fig.add_vline(x=baseline, line_dash="dash", line_color="#888888", annotation_text=f"overall {baseline:.0f}%")
     fig.update_layout(height=max(320, 28 * len(g) + 120), margin=dict(l=0, r=0, t=30, b=0))
     return fig
 
@@ -70,10 +70,10 @@ st.caption("Known-exploited vulnerabilities (CISA KEV) that a CVSS severity cuto
 kev, nonkev = load_data()
 
 st.sidebar.header("Controls")
-cutoff = st.sidebar.slider("CVSS cutoff for 'high priority'", 4.0, 10.0, 9.0, 0.1)
+cutoff = st.sidebar.slider("CVSS prioritization threshold", 4.0, 10.0, 9.0, 0.1)
 years = st.sidebar.slider("Publication years", 2020, 2026, (2020, 2026))
 min_n = st.sidebar.slider("Minimum KEVs per CWE / vendor", 5, 30, 10)
-st.sidebar.caption("2026 is a partial year, so its KEV counts are still growing.")
+st.sidebar.caption("2026 is a partial publication year in this fixed dataset.")
 
 d = kev[kev["publication_year"].between(years[0], years[1])].copy()
 if d.empty:
@@ -87,24 +87,28 @@ d["status"] = np.where(d["below"], below_lab, above_lab)
 n, n_below = len(d), int(d["below"].sum())
 ctx = nonkev.iloc[(nonkev["threshold"] - cutoff).abs().argmin()]
 
-c1, c2, c3, c4 = st.columns(4)
+c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("Known-exploited vulnerabilities", f"{n:,}")
 c2.metric(f"Scoring below {cutoff:.1f}", f"{n_below:,} ({n_below / n * 100:.1f}%)")
-c3.metric("Median EPSS percentile of those",
-          f"{d.loc[d['below'], 'epss_percentile'].median():.2f}" if n_below else "n/a")
-c4.metric("Same, for non-KEVs below cutoff", f"{ctx['median_percentile']:.2f}")
+c3.metric("EPSS percentile: KEVs",
+          f"{d.loc[d['below'], 'epss_percentile'].median()*100:.1f} / 100" if n_below else "n/a")
+c4.metric("EPSS percentile: non-KEVs", f"{ctx['median_percentile']*100:.1f} / 100")
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["Scores", "By year", "EPSS", "Weakness & vendor", "About"])
+c5.metric("KEV coverage", f"{(n-n_below)/n:.1%}")
+st.caption("EPSS percentiles are relative rankings, not exploitation probabilities. Non-KEV comparisons use all publication years.")
+tab1, tab2, tab3, tab4, tab6, tab5 = st.tabs(["Scores", "By year", "EPSS", "Weakness & vendor", "Model comparison", "About"])
 
 with tab1:
     fig = px.histogram(d, x="cvss_score", color="status", nbins=40, barmode="overlay", opacity=0.75,
                        color_discrete_map=status_colors, category_orders={"status": [below_lab, above_lab]},
                        labels={"cvss_score": "CVSS score", "status": ""})
-    fig.add_vline(x=cutoff, line_dash="dash")
+    fig.add_vline(x=cutoff, line_dash="dash", line_color="#888888")
+    fig.update_yaxes(title="Number of known-exploited vulnerabilities")
     fig.update_layout(margin=dict(l=0, r=0, t=30, b=0))
     st.plotly_chart(fig)
     st.caption("Each bar counts known-exploited vulnerabilities. Everything left of the dashed line "
-               "would fall outside a 'fix the highest scores first' policy.")
+               "would fall outside the selected severity threshold.")
+    st.download_button("Download KEVs below threshold", d.loc[d["below"]].drop(columns=["below", "status"]).to_csv(index=False).encode("utf-8"), "kevs_below_threshold.csv", "text/csv")
 
 with tab2:
     by_year = (d.groupby("publication_year").agg(kevs=("cve", "size"), below=("below", "sum")).reset_index())
@@ -114,12 +118,12 @@ with tab2:
                  labels={"pct_below": f"% of KEVs below {cutoff:.1f}", "publication_year": "Publication year"})
     fig.update_yaxes(range=[0, 100]); fig.update_layout(margin=dict(l=0, r=0, t=30, b=0))
     st.plotly_chart(fig)
-    st.caption("In the full analysis there is no evidence of a steady trend through 2025; "
-               "the apparent drop in 2026 reflects a partial year.")
+    st.caption("At the 9.0 threshold, the full analysis found no significant trend through 2025; "
+               "the apparent drop at the 9.0 threshold in 2026 may be influenced by the partial year.")
 
 with tab3:
     summary = pd.DataFrame({lab: epss_summary(sub) for lab, sub in d.groupby("status")}).T
-    summary.loc["Non-KEVs below cutoff (all CVEs)"] = [
+    summary.loc["Non-KEVs below threshold (all years)"] = [
         int(ctx["n_nonkev_below"]), round(ctx["median_percentile"], 3),
         round(ctx["pct_top10_percentile"], 1), round(ctx["pct_epss_ge_0.10"], 1)]
     st.dataframe(summary)
@@ -152,12 +156,33 @@ with tab4:
     st.caption("Descriptive only; CWE and vendor overlap and are not adjusted for each other. "
                "See the paper for tests.")
 
+with tab6:
+    st.subheader("KEV coverage at equivalent workloads")
+    st.caption("Fixed results from the primary CVSS 3.x analysis: 224,590 CVEs and 1,137 KEVs. Sidebar filters do not apply to this tab.")
+    path = DATA / "coverage_at_matched_workload.csv"
+    if path.exists():
+        m = pd.read_csv(path)
+        names = {"KEVs_caught_pct_CVSS": "CVSS", "KEVs_caught_pct_additive_model": "Additive model", "KEVs_caught_pct_AVxPR_model": "Attack vector × privileges required"}
+        long = m.rename(columns=names).melt(id_vars="pct_of_CVEs_flagged", value_vars=list(names.values()), var_name="Method", value_name="KEV coverage (%)")
+        fig = px.line(long, x="pct_of_CVEs_flagged", y="KEV coverage (%)", color="Method", line_dash="Method", markers=True, color_discrete_sequence=["#87CEFA", "#FFB347", "#E78AC3"], labels={"pct_of_CVEs_flagged": "Vulnerabilities prioritized (%)"})
+        fig.update_yaxes(range=[0, 100])
+        st.plotly_chart(fig)
+        st.dataframe(m[["workload", "pct_of_CVEs_flagged", *names]].rename(columns={**names, "workload": "Workload", "pct_of_CVEs_flagged": "CVEs prioritized (%)"}), hide_index=True)
+        st.caption("Retrospective out-of-fold rankings; interaction selection preceded cross-validation. Equal CVE counts do not imply equal remediation costs. These results do not establish future prediction performance.")
+    else:
+        st.info("Model comparison data not available.")
+
 with tab5:
     st.markdown(
         "**What this shows.** A KEV is a vulnerability CISA has confirmed was exploited. "
         "A *mismatch* is a KEV that scores below your chosen CVSS cutoff. Move the slider to see how many "
         "a severity-only policy would miss.\n\n"
         "**Limits.** Absence from KEV does not mean a vulnerability was never exploited. "
-        "EPSS values are one snapshot (Sept 2, 2026). Results are descriptive and unadjusted. "
+        "EPSS values are one snapshot (Sept 2, 2026). The descriptive views are unadjusted. "
         "2026 is a partial year.\n\n"
-        "**Data.** NVD (2020-2026), CISA KEV, EPSS. Code and full analysis: see the project repository.")
+        "**Dataset.** The descriptive dashboard uses 1,138 KEVs with available CVSS scores; "
+        "the primary regression analysis uses 1,137 KEVs with complete CVSS 3.x metrics. "
+        "Non-KEV EPSS comparisons cover all publication years.\n\n"
+        "**Data.** [NVD](https://nvd.nist.gov/), [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), "
+        "[FIRST EPSS](https://www.first.org/epss/). "
+        "[Project repository](https://github.com/aaliyahmjh/data698-capstone).")
