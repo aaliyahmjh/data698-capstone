@@ -29,7 +29,7 @@ CWE_NAMES = {
 @st.cache_data
 def load_data():
     kev = pd.read_csv(DATA / "dashboard_kev.csv")
-    nonkev = pd.read_csv(DATA / "dashboard_nonkev_by_threshold.csv")
+    nonkev = pd.read_csv(DATA / "dashboard_nonkev.csv.gz")
     return kev, nonkev
 
 
@@ -85,17 +85,31 @@ d["below"] = d["cvss_score"] < cutoff
 d["status"] = np.where(d["below"], below_lab, above_lab)
 
 n, n_below = len(d), int(d["below"].sum())
-ctx = nonkev.iloc[(nonkev["threshold"] - cutoff).abs().argmin()]
+# Apply the same year and severity filters to non-KEVs
+nk_filtered = nonkev.loc[
+    nonkev["publication_year"].between(years[0], years[1])
+    & (nonkev["cvss_score"] < cutoff)
+].copy()
+
+ctx = {
+    "n_nonkev_below": len(nk_filtered),
+    "median_percentile": nk_filtered["epss_percentile"].median(),
+    "pct_top10_percentile":
+        (nk_filtered["epss_percentile"] >= 0.90).mean() * 100,
+    "pct_epss_ge_0.10":
+        (nk_filtered["epss_score"] >= 0.10).mean() * 100
+}
 
 c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("Known-exploited vulnerabilities", f"{n:,}")
 c2.metric(f"Scoring below {cutoff:.1f}", f"{n_below:,} ({n_below / n * 100:.1f}%)")
 c3.metric("EPSS percentile: KEVs",
           f"{d.loc[d['below'], 'epss_percentile'].median()*100:.1f} / 100" if n_below else "n/a")
-c4.metric("EPSS percentile: non-KEVs", f"{ctx['median_percentile']*100:.1f} / 100")
+c4.metric("EPSS percentile: non-KEVs", f"{ctx['median_percentile']*100:.1f} / 100"
+          if ctx["n_nonkev_below"] else "n/a")
 
 c5.metric("KEV coverage", f"{(n-n_below)/n:.1%}")
-st.caption("EPSS percentiles are relative rankings, not exploitation probabilities. Non-KEV comparisons use all publication years.")
+st.caption("The EPSS metrics show median percentiles for vulnerabilities below the selected CVSS threshold. Percentiles are relative rankings, not exploitation probabilities. Both groups use the selected publication years.")
 tab1, tab2, tab3, tab4, tab6, tab5 = st.tabs(["Scores", "By year", "EPSS", "Weakness & vendor", "Model comparison", "About"])
 
 with tab1:
@@ -123,7 +137,7 @@ with tab2:
 
 with tab3:
     summary = pd.DataFrame({lab: epss_summary(sub) for lab, sub in d.groupby("status")}).T
-    summary.loc["Non-KEVs below threshold (all years)"] = [
+    summary.loc["Non-KEVs below threshold"] = [
         int(ctx["n_nonkev_below"]), round(ctx["median_percentile"], 3),
         round(ctx["pct_top10_percentile"], 1), round(ctx["pct_epss_ge_0.10"], 1)]
     st.dataframe(summary)
@@ -182,7 +196,7 @@ with tab5:
         "2026 is a partial year.\n\n"
         "**Dataset.** The descriptive dashboard uses 1,138 KEVs with available CVSS scores; "
         "the primary regression analysis uses 1,137 KEVs with complete CVSS 3.x metrics. "
-        "Non-KEV EPSS comparisons cover all publication years.\n\n"
+        "KEV and non-KEV EPSS comparisons use the same selected publication years and CVSS threshold.\n\n"
         "**Data.** [NVD](https://nvd.nist.gov/), [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), "
         "[FIRST EPSS](https://www.first.org/epss/). "
         "[Project repository](https://github.com/aaliyahmjh/data698-capstone).")
